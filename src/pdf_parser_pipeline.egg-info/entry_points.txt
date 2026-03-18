@@ -1,0 +1,3 @@
+[console_scripts]
+pdf-parser = pdf_parser.cli:main
+pdf-parser-gui = pdf_parser.gui:main

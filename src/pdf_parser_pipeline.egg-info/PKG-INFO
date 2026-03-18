@@ -1,0 +1,258 @@
+Metadata-Version: 2.4
+Name: pdf-parser-pipeline
+Version: 0.1.0
+Summary: Pipeline for extracting structured text and images from PDF files.
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: PyMuPDF>=1.25.0
+
+# PDF Parser Pipeline
+
+This project is a clean starter pipeline for:
+
+- accepting a PDF file
+- extracting text in a structured, reusable format
+- extracting embedded images from the PDF
+- storing both outputs in a stable folder layout
+- preparing the data for a later "rebuild/custom PDF" phase
+
+## Why this structure
+
+You said this is only the first iteration, and the second iteration will use the parsed output to create a custom PDF.
+
+Because of that, the project should not only "pull text out of a PDF", it should also preserve enough structure so future steps can:
+
+- identify which text came from which page
+- preserve reading order as much as possible
+- know where images came from
+- keep metadata in JSON so another system can rebuild or transform the document later
+
+That is why this repository separates:
+
+- extraction
+- normalization
+- storage
+- manifest generation
+
+## Project structure
+
+```text
+pdf_parser/
+├── README.md
+├── pyproject.toml
+├── data/
+│   ├── raw/
+│   │   └── .gitkeep
+│   └── processed/
+│       └── .gitkeep
+├── src/
+│   └── pdf_parser/
+│       ├── __init__.py
+│       ├── cli.py
+│       ├── config.py
+│       ├── models.py
+│       ├── pipeline.py
+│       ├── extractors/
+│       │   ├── __init__.py
+│       │   ├── images.py
+│       │   └── text.py
+│       ├── normalizers/
+│       │   ├── __init__.py
+│       │   └── text.py
+│       ├── utils/
+│       │   ├── __init__.py
+│       │   └── fs.py
+│       └── writers/
+│           ├── __init__.py
+│           └── manifest.py
+└── tests/
+    └── __init__.py
+```
+
+## Folder responsibilities
+
+### `data/raw/`
+
+Put original PDFs here when you want to keep a local source collection.
+
+Example:
+
+```text
+data/raw/invoice.pdf
+```
+
+### `data/processed/`
+
+Each PDF gets its own output folder.
+
+Example:
+
+```text
+data/processed/invoice/
+├── text/
+│   ├── document.txt
+│   ├── pages.json
+│   └── document.json
+├── images/
+│   ├── page_001_img_001.png
+│   └── images.json
+└── manifest.json
+```
+
+This separation matters because your next phase can read one folder and reconstruct a new document from that folder alone.
+
+## What each output file means
+
+### `text/document.txt`
+
+The full document text combined into one file. Good for:
+
+- search
+- quick inspection
+- feeding into LLM pipelines
+
+### `text/pages.json`
+
+Page-by-page extracted text. Good for:
+
+- preserving page boundaries
+- downstream transformations
+- referencing exact source pages
+
+### `text/document.json`
+
+Normalized document-level data and metadata. Good for:
+
+- API responses
+- database ingestion
+- later rebuild workflows
+
+### `images/`
+
+All extracted images saved as files.
+
+### `images/images.json`
+
+Metadata for extracted images such as:
+
+- source page
+- image index
+- output filename
+- image type
+
+### `manifest.json`
+
+Top-level summary of everything produced for that one PDF. This is the most important file for orchestration because later you can load it and know:
+
+- where text is stored
+- where images are stored
+- how many pages exist
+- how many images were found
+
+## Recommended parsing flow
+
+The pipeline runs in this order:
+
+1. Accept a PDF path.
+2. Create a dedicated output folder for that PDF.
+3. Extract page text.
+4. Normalize the text so spacing and blank lines are cleaner.
+5. Save text as plain text and JSON.
+6. Extract images and save them to disk.
+7. Generate a manifest describing all outputs.
+
+This is the right order because manifest generation should happen only after all outputs are complete.
+
+## Libraries used
+
+### `PyMuPDF`
+
+Used for both text extraction and image extraction. This keeps the pipeline consistent and avoids introducing OCR when the PDF already contains embedded text.
+
+## Install
+
+```powershell
+env\Scripts\python.exe -m pip install -e .
+```
+
+If you want a simpler install:
+
+## Run
+
+```powershell
+env\Scripts\python.exe -m pdf_parser.cli --input data/raw/sample.pdf
+```
+
+### GUI launcher (Tkinter)
+
+If you prefer a small UI for selecting a PDF and output folder:
+
+```powershell
+env\Scripts\python.exe -m pdf_parser.gui
+```
+
+or use the installed script (after `pip install -e .`):
+
+```powershell
+pdf-parser-gui
+```
+
+Optional custom output root:
+
+```powershell
+env\Scripts\python.exe -m pdf_parser.cli --input data/raw/sample.pdf --output-root data/processed
+```
+
+## Example result
+
+After running:
+
+```powershell
+env\Scripts\python.exe -m pdf_parser.cli --input data/raw/sample.pdf
+```
+
+you should get something like:
+
+```text
+data/processed/sample/
+├── text/
+│   ├── document.txt
+│   ├── pages.json
+│   └── document.json
+├── images/
+│   ├── page_001_img_001.png
+│   └── images.json
+└── manifest.json
+```
+
+## How this helps in iteration two
+
+When you later build custom PDF generation, this structure already gives you:
+
+- structured text blocks by page
+- full document text
+- extracted images with file references
+- a manifest that can drive a renderer
+
+That means your second project does not need to reopen the source PDF every time. It can read the parsed artifacts instead.
+
+## Future improvements
+
+Strong next upgrades for version two:
+
+- layout-aware extraction using bounding boxes
+- table extraction
+- paragraph/heading detection
+- storing image positions on the page
+- database persistence
+- API service wrapper using FastAPI
+
+## Architecture summary
+
+- `extractors/` pulls raw content from the PDF
+- `normalizers/` cleans raw text into a consistent format
+- `writers/` persists structured output files
+- `pipeline.py` orchestrates the end-to-end workflow
+- `cli.py` is the entrypoint you run from the terminal
+
+This gives you a codebase that is small now, but already shaped correctly for growth.

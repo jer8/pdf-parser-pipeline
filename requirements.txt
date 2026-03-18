@@ -1,0 +1,2 @@
+# Core dependency for text/image extraction (MuPDF bindings)
+PyMuPDF>=1.25.0
